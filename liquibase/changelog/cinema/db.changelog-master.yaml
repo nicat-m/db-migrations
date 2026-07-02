@@ -1,0 +1,10 @@
+# Master changelog for the CINEMA model.
+databaseChangeLog:
+  - include:
+      file: cinema/v1__create_core_tables.yaml
+  - include:
+      file: cinema/v2__add_reviews.yaml
+  - include:
+      file: cinema/v3__seed_reference_data.yaml
+  - include:
+      file: cinema/v4__add_screening_3d.yaml

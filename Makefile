@@ -3,15 +3,16 @@
 # Most commands take a MODEL variable selecting which schema to act on:
 #     make fw-migrate MODEL=hospital     (default)
 #     make fw-migrate MODEL=ecommerce
+#     make fw-migrate MODEL=cinema
 #
 # Run `make help` (or just `make`) for the full list.
 
 # NOTE: do not add trailing inline comments to these assignments — Make keeps the
 # whitespace before the '#' in the value (e.g. "hospital   "), which breaks
 # $(MODEL).conf and similar expansions.
-MODEL ?= hospital
+MODEL ?= cinema
 COUNT ?= 1
-DB ?= flyway_hospital
+DB ?= flyway_cinema
 
 COMPOSE := docker compose
 # One-shot tool invocations (containers live under the "tools" profile).
@@ -108,17 +109,21 @@ datagen-dry: ## Generate + validate against the live schema, then roll back
 # ----------------------------------------------------------------------------
 .PHONY: migrate-all clean-all demo
 
-migrate-all: ## Apply ALL migrations: Flyway + Liquibase, both models
+migrate-all: ## Apply ALL migrations: Flyway + Liquibase, all models
 	$(COMPOSE) run --rm flyway -configFiles=/flyway/conf/hospital.conf migrate
 	$(COMPOSE) run --rm flyway -configFiles=/flyway/conf/ecommerce.conf migrate
+	$(COMPOSE) run --rm flyway -configFiles=/flyway/conf/cinema.conf migrate
 	$(COMPOSE) run --rm liquibase --defaults-file=/liquibase/conf/hospital.properties update
 	$(COMPOSE) run --rm liquibase --defaults-file=/liquibase/conf/ecommerce.properties update
+	$(COMPOSE) run --rm liquibase --defaults-file=/liquibase/conf/cinema.properties update
 
-clean-all: ## Wipe all four schemas (Flyway clean + Liquibase drop-all)
+clean-all: ## Wipe all schemas (Flyway clean + Liquibase drop-all)
 	$(COMPOSE) run --rm flyway -configFiles=/flyway/conf/hospital.conf -cleanDisabled=false clean
 	$(COMPOSE) run --rm flyway -configFiles=/flyway/conf/ecommerce.conf -cleanDisabled=false clean
+	$(COMPOSE) run --rm flyway -configFiles=/flyway/conf/cinema.conf -cleanDisabled=false clean
 	$(COMPOSE) run --rm liquibase --defaults-file=/liquibase/conf/hospital.properties drop-all
 	$(COMPOSE) run --rm liquibase --defaults-file=/liquibase/conf/ecommerce.properties drop-all
+	$(COMPOSE) run --rm liquibase --defaults-file=/liquibase/conf/cinema.properties drop-all
 
 demo: up migrate-all ## Full demo: start DB, run every migration, then show status
 	@echo "\n=== Flyway info (hospital) ==="
@@ -133,7 +138,7 @@ demo: up migrate-all ## Full demo: start DB, run every migration, then show stat
 help: ## Show this help
 	@echo "Flyway + Liquibase learning sandbox"
 	@echo ""
-	@echo "Usage: make <target> [MODEL=hospital|ecommerce]"
+	@echo "Usage: make <target> [MODEL=hospital|ecommerce|cinema]"
 	@echo ""
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'

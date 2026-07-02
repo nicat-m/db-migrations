@@ -2,8 +2,8 @@
 
 A self-contained playground for learning and teaching **database migration tools**.
 A single PostgreSQL instance runs in Docker; **Flyway** and **Liquibase** each apply the
-*same* two 3NF schemas (a **hospital** model and an **e-commerce** model) so you can
-compare the two tools head-to-head.
+*same* three 3NF schemas (a **hospital** model, an **e-commerce** model, and a **cinema**
+booking model) so you can compare the two tools head-to-head.
 
 > ⚠️ **Sandbox only.** Credentials are hardcoded (`postgres`/`postgres`) and destructive
 > commands like `clean` are enabled. Never point this at anything real.
@@ -26,15 +26,17 @@ That's it. `make demo` is the fastest way to see everything work.
 
 ## How it's wired
 
-One Postgres container hosts **four databases**, one per (tool × model), so the tools never
+One Postgres container hosts **six databases**, one per (tool × model), so the tools never
 collide and each can be wiped independently:
 
 | Database              | Managed by | Model      |
 |-----------------------|------------|------------|
 | `flyway_hospital`     | Flyway     | hospital   |
 | `flyway_ecommerce`    | Flyway     | e-commerce |
+| `flyway_cinema`       | Flyway     | cinema     |
 | `liquibase_hospital`  | Liquibase  | hospital   |
 | `liquibase_ecommerce` | Liquibase  | e-commerce |
+| `liquibase_cinema`    | Liquibase  | cinema     |
 
 The databases are created by [init/01-create-databases.sql](init/01-create-databases.sql),
 which Postgres runs automatically the first time the data volume is initialized.
@@ -72,7 +74,7 @@ Both tools follow the same staged story so the comparison is apples-to-apples:
 
 ---
 
-## The two data models (both 3NF)
+## The three data models (all 3NF)
 
 **Hospital:** `departments`, `specialties`, `doctors`, `patients`, `appointments`,
 `medications`, `prescriptions`, `prescription_items` (junction).
@@ -80,14 +82,20 @@ Both tools follow the same staged story so the comparison is apples-to-apples:
 **E-commerce:** `customers`, `addresses`, `categories` (self-referencing hierarchy),
 `products`, `orders`, `order_items` (junction), `payments`.
 
-Both avoid redundancy by pushing repeating attributes into lookup tables and resolving
+**Cinema:** `genres`, `movies`, `movie_genres` (junction), `auditoriums`, `seats`,
+`screenings`, `customers`, `bookings`, `booking_seats` (junction), plus `reviews` (added
+in V2). Two many-to-many relationships (movie↔genre, booking↔seat) are resolved with
+junction tables; `seats` belong to an `auditorium`, and a `screening` is one `movie` shown
+in one `auditorium` at a given time.
+
+All three avoid redundancy by pushing repeating attributes into lookup tables and resolving
 many-to-many relationships with junction tables — the essence of third normal form.
 
 ---
 
 ## Command cheat sheet
 
-Every tool command takes `MODEL=hospital` (default) or `MODEL=ecommerce`.
+Every tool command takes `MODEL=hospital` (default), `MODEL=ecommerce`, or `MODEL=cinema`.
 
 ### Flyway
 ```bash
@@ -154,7 +162,8 @@ make help                           # list every target
    the column is dropped again (`\d appointments` confirms, and `databasechangelog` no longer
    lists `hospital-4-appointment-billing`). Re-apply with `make lb-update`. Try the equivalent in
    Flyway… and discover it has no built-in rollback. (E-commerce has the twin example,
-   `v4__add_order_discount.yaml` → `orders.discount`.)
+   `v4__add_order_discount.yaml` → `orders.discount`; cinema too,
+   `v4__add_screening_3d.yaml` → `screenings.is_3d`.)
 5. Edit `flyway/sql/hospital/R__active_appointments_view.sql`, re-run `make fw-migrate` —
    the repeatable migration re-applies because its checksum changed.
 6. `make clean-all` then `make migrate-all` to rebuild everything from scratch.

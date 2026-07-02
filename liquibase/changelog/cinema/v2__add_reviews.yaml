@@ -1,0 +1,27 @@
+# V2: incremental change — customers can review movies.
+databaseChangeLog:
+  - changeSet:
+      id: cinema-2-reviews
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: reviews
+            columns:
+              - column: { name: review_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: customer_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_reviews_customer, references: customers(customer_id) }
+              - column:
+                  name: movie_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_reviews_movie, references: movies(movie_id) }
+              - column: { name: rating, type: INT, constraints: { nullable: false } }
+              - column: { name: comment, type: VARCHAR(500) }
+              - column: { name: created_at, type: TIMESTAMP, defaultValueComputed: now(), constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: reviews
+            columnNames: customer_id, movie_id
+            constraintName: uq_reviews_customer_movie
+        - sql:
+            sql: ALTER TABLE reviews ADD CONSTRAINT chk_reviews_rating CHECK (rating BETWEEN 1 AND 5)

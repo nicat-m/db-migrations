@@ -1,0 +1,18 @@
+# V4: dedicated ROLLBACK example.
+#
+# Raw `sql` changes have no auto-generated inverse, so the explicit `rollback:`
+# block is what lets `make lb-rollback` undo this change cleanly.
+#
+# Try it:
+#   make lb-update   MODEL=cinema          # adds screenings.is_3d
+#   make lb-rollback MODEL=cinema COUNT=1  # runs the rollback block -> drops it
+databaseChangeLog:
+  - changeSet:
+      id: cinema-4-screening-3d
+      author: data_engineer
+      changes:
+        - sql:
+            sql: ALTER TABLE screenings ADD COLUMN is_3d BOOLEAN DEFAULT false
+      rollback:
+        - sql:
+            sql: ALTER TABLE screenings DROP COLUMN is_3d

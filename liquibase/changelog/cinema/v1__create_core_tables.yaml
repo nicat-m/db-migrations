@@ -1,0 +1,161 @@
+# V1: core cinema-booking tables (3NF).
+databaseChangeLog:
+  - changeSet:
+      id: cinema-1-genres
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: genres
+            columns:
+              - column: { name: genre_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: name, type: VARCHAR(50), constraints: { nullable: false, unique: true } }
+
+  - changeSet:
+      id: cinema-1-movies
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: movies
+            columns:
+              - column: { name: movie_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: title, type: VARCHAR(150), constraints: { nullable: false } }
+              - column: { name: duration_min, type: INT, constraints: { nullable: false } }
+              - column: { name: rating, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: release_year, type: INT, constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE movies ADD CONSTRAINT chk_movies_duration CHECK (duration_min > 0)
+        - sql:
+            sql: ALTER TABLE movies ADD CONSTRAINT chk_movies_rating CHECK (rating IN ('G','PG','PG-13','R','NC-17'))
+        - sql:
+            sql: ALTER TABLE movies ADD CONSTRAINT chk_movies_year CHECK (release_year >= 1888)
+
+  - changeSet:
+      id: cinema-1-movie-genres
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: movie_genres
+            columns:
+              - column:
+                  name: movie_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_movie_genres_movie, references: movies(movie_id) }
+              - column:
+                  name: genre_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_movie_genres_genre, references: genres(genre_id) }
+        - addPrimaryKey:
+            tableName: movie_genres
+            columnNames: movie_id, genre_id
+            constraintName: pk_movie_genres
+
+  - changeSet:
+      id: cinema-1-auditoriums
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: auditoriums
+            columns:
+              - column: { name: auditorium_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: name, type: VARCHAR(50), constraints: { nullable: false, unique: true } }
+              - column: { name: capacity, type: INT, constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE auditoriums ADD CONSTRAINT chk_auditoriums_capacity CHECK (capacity > 0)
+
+  - changeSet:
+      id: cinema-1-seats
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: seats
+            columns:
+              - column: { name: seat_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: auditorium_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_seats_auditorium, references: auditoriums(auditorium_id) }
+              - column: { name: row_label, type: VARCHAR(5), constraints: { nullable: false } }
+              - column: { name: seat_number, type: INT, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: seats
+            columnNames: auditorium_id, row_label, seat_number
+            constraintName: uq_seats_location
+        - sql:
+            sql: ALTER TABLE seats ADD CONSTRAINT chk_seats_number CHECK (seat_number > 0)
+
+  - changeSet:
+      id: cinema-1-screenings
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: screenings
+            columns:
+              - column: { name: screening_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: movie_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_screenings_movie, references: movies(movie_id) }
+              - column:
+                  name: auditorium_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_screenings_auditorium, references: auditoriums(auditorium_id) }
+              - column: { name: starts_at, type: TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: base_price, type: "NUMERIC(10,2)", constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE screenings ADD CONSTRAINT chk_screenings_price CHECK (base_price >= 0)
+
+  - changeSet:
+      id: cinema-1-customers
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: customers
+            columns:
+              - column: { name: customer_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: first_name, type: VARCHAR(50), constraints: { nullable: false } }
+              - column: { name: last_name, type: VARCHAR(50), constraints: { nullable: false } }
+              - column: { name: email, type: VARCHAR(120), constraints: { nullable: false, unique: true } }
+
+  - changeSet:
+      id: cinema-1-bookings
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: bookings
+            columns:
+              - column: { name: booking_id, type: SERIAL, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: customer_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_bookings_customer, references: customers(customer_id) }
+              - column:
+                  name: screening_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_bookings_screening, references: screenings(screening_id) }
+              - column: { name: booked_at, type: TIMESTAMP, defaultValueComputed: now(), constraints: { nullable: false } }
+              - column: { name: status, type: VARCHAR(20), defaultValue: reserved, constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE bookings ADD CONSTRAINT chk_bookings_status CHECK (status IN ('reserved','paid','cancelled'))
+
+  - changeSet:
+      id: cinema-1-booking-seats
+      author: data_engineer
+      changes:
+        - createTable:
+            tableName: booking_seats
+            columns:
+              - column:
+                  name: booking_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_booking_seats_booking, references: bookings(booking_id) }
+              - column:
+                  name: seat_id
+                  type: INT
+                  constraints: { nullable: false, foreignKeyName: fk_booking_seats_seat, references: seats(seat_id) }
+              - column: { name: price, type: "NUMERIC(10,2)", constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: booking_seats
+            columnNames: booking_id, seat_id
+            constraintName: pk_booking_seats
+        - sql:
+            sql: ALTER TABLE booking_seats ADD CONSTRAINT chk_booking_seats_price CHECK (price >= 0)

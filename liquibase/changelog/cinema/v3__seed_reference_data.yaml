@@ -1,0 +1,87 @@
+# V3: seed sample data, plus a runOnChange view (Liquibase's R__ equivalent).
+databaseChangeLog:
+  - changeSet:
+      id: cinema-3-seed
+      author: data_engineer
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO genres (name) VALUES
+                ('Action'),
+                ('Sci-Fi'),
+                ('Drama'),
+                ('Comedy');
+              INSERT INTO movies (title, duration_min, rating, release_year) VALUES
+                ('Interstellar Dawn', 148, 'PG-13', 2024),
+                ('The Last Algorithm', 132, 'R', 2025),
+                ('Laugh Track', 98, 'PG', 2023);
+              INSERT INTO movie_genres (movie_id, genre_id) VALUES
+                (1, 1),
+                (1, 2),
+                (2, 2),
+                (2, 3),
+                (3, 4);
+              INSERT INTO auditoriums (name, capacity) VALUES
+                ('Hall A', 4),
+                ('Hall B', 6);
+              INSERT INTO seats (auditorium_id, row_label, seat_number) VALUES
+                (1, 'A', 1), (1, 'A', 2), (1, 'A', 3), (1, 'A', 4),
+                (2, 'A', 1), (2, 'A', 2), (2, 'A', 3), (2, 'B', 1), (2, 'B', 2), (2, 'B', 3);
+              INSERT INTO screenings (movie_id, auditorium_id, starts_at, base_price) VALUES
+                (1, 1, '2026-07-05 19:00', 12.00),
+                (2, 2, '2026-07-05 21:30', 14.00),
+                (3, 1, '2026-07-06 17:00', 10.00);
+              INSERT INTO customers (first_name, last_name, email) VALUES
+                ('Nicat', 'Mansimov', 'nicat.mansimov@example.com'),
+                ('Abbas', 'Rzazade', 'abbas.rzazade@example.com');
+              INSERT INTO bookings (customer_id, screening_id, booked_at, status) VALUES
+                (1, 1, '2026-07-01 10:00', 'paid'),
+                (2, 1, '2026-07-01 12:30', 'reserved'),
+                (2, 2, '2026-07-02 09:15', 'paid');
+              INSERT INTO booking_seats (booking_id, seat_id, price) VALUES
+                (1, 1, 12.00),
+                (1, 2, 12.00),
+                (2, 3, 12.00),
+                (3, 5, 14.00),
+                (3, 6, 14.00);
+              INSERT INTO reviews (customer_id, movie_id, rating, comment) VALUES
+                (1, 1, 5, 'Mind-bending visuals.'),
+                (2, 2, 4, 'Tense and clever.');
+      rollback:
+        - sql:
+            sql: |
+              DELETE FROM reviews;
+              DELETE FROM booking_seats;
+              DELETE FROM bookings;
+              DELETE FROM customers;
+              DELETE FROM screenings;
+              DELETE FROM seats;
+              DELETE FROM auditoriums;
+              DELETE FROM movie_genres;
+              DELETE FROM movies;
+              DELETE FROM genres;
+
+  - changeSet:
+      id: cinema-screening-occupancy-view
+      author: data_engineer
+      runOnChange: true
+      changes:
+        - createView:
+            viewName: screening_occupancy
+            replaceIfExists: true
+            selectQuery: |
+              SELECT s.screening_id,
+                     m.title,
+                     a.name AS auditorium,
+                     s.starts_at,
+                     a.capacity,
+                     COUNT(bs.seat_id) AS seats_booked,
+                     ROUND(100.0 * COUNT(bs.seat_id) / a.capacity, 1) AS occupancy_pct
+              FROM screenings s
+              JOIN movies m ON m.movie_id = s.movie_id
+              JOIN auditoriums a ON a.auditorium_id = s.auditorium_id
+              LEFT JOIN bookings b ON b.screening_id = s.screening_id
+                                  AND b.status <> 'cancelled'
+              LEFT JOIN booking_seats bs ON bs.booking_id = b.booking_id
+              GROUP BY s.screening_id, m.title, a.name, s.starts_at, a.capacity
+              ORDER BY s.screening_id
